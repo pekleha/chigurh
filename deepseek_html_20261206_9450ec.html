@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Симулятор Карсона Уэлса</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap');
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            overflow: hidden;
+            font-family: 'Courier Prime', monospace;
+            color: #d1d1d1;
+        }
+
+        /* --- Меню --- */
+        #menu {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, #2a221b 0%, #0a0807 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            transition: opacity 1s;
+        }
+
+        h1 {
+            color: #e5b97f;
+            font-size: 3rem;
+            text-shadow: 0 0 10px rgba(229, 185, 127, 0.5), 0 0 20px rgba(0,0,0,0.8);
+            margin-bottom: 50px;
+            text-align: center;
+            letter-spacing: 2px;
+        }
+
+        .menu-btn {
+            background: transparent;
+            border: 2px solid #e5b97f;
+            color: #e5b97f;
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            font-family: inherit;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .menu-btn:hover {
+            background: #e5b97f;
+            color: #000;
+            box-shadow: 0 0 15px #e5b97f;
+        }
+
+        #exit-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2rem;
+            color: #8b0000;
+            display: none;
+            z-index: 101;
+            text-shadow: 0 0 10px red;
+            text-align: center;
+        }
+
+        /* --- Игровая сцена --- */
+        #game-container {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: none;
+            background-color: #110f0d;
+            overflow: hidden;
+        }
+
+        /* Фон комнаты */
+        .wall {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                90deg,
+                #2a2016,
+                #2a2016 40px,
+                #1f1710 40px,
+                #1f1710 45px
+            );
+        }
+
+        .picture-frame {
+            position: absolute;
+            top: 15%;
+            left: 30%;
+            width: 200px;
+            height: 120px;
+            border: 5px solid #1a130d;
+            background: #3a2c20;
+            box-shadow: inset 0 0 20px #000;
+        }
+
+        .tv-stand {
+            position: absolute;
+            bottom: 20%;
+            left: 15%;
+            width: 150px;
+            height: 100px;
+            background: #1c130c;
+            border-top: 5px solid #0a0705;
+        }
+        
+        .tv {
+            position: absolute;
+            top: -80px;
+            left: 10px;
+            width: 130px;
+            height: 80px;
+            background: #050505;
+            border: 3px solid #111;
+        }
+
+        /* Лампа и свет */
+        .lamp-base {
+            position: absolute;
+            bottom: 0;
+            right: 25%;
+            width: 10px;
+            height: 50%;
+            background: linear-gradient(to right, #8b6b4a, #d4af37, #5c4024);
+        }
+
+        .lamp-shade {
+            position: absolute;
+            top: 15%;
+            right: 20%;
+            width: 160px;
+            height: 100px;
+            background: #fdf5d6;
+            clip-path: polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%);
+            box-shadow: 0 0 50px 20px rgba(255, 230, 150, 0.4);
+        }
+
+        .light-cone {
+            position: absolute;
+            top: 25%;
+            right: 10%;
+            width: 400px;
+            height: 80%;
+            background: radial-gradient(ellipse at top right, rgba(255, 220, 120, 0.15) 0%, transparent 60%);
+            pointer-events: none;
+        }
+
+        /* --- Чигур (SVG) --- */
+        #chigurh-svg {
+            position: absolute;
+            bottom: 0;
+            left: 20%;
+            width: 600px;
+            height: 800px;
+            filter: drop-shadow(10px 10px 20px rgba(0,0,0,0.8));
+        }
+
+        /* Анимация рта */
+        #mouth {
+            transform-origin: center;
+            transition: transform 0.1s;
+        }
+
+        .talking #mouth {
+            animation: talk 0.15s infinite alternate;
+        }
+
+        @keyframes talk {
+            0% { transform: scaleY(1); }
+            100% { transform: scaleY(4); }
+        }
+
+        /* --- UI Диалога --- */
+        #ui-layer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 40px;
+            box-sizing: border-box;
+            background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 40%);
+        }
+
+        #question-text {
+            font-size: 1.8rem;
+            color: #fff;
+            min-height: 80px;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px #000;
+            max-width: 80%;
+        }
+
+        #choices {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: auto;
+            max-width: 80%;
+        }
+
+        .choice-btn {
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #555;
+            color: #ccc;
+            padding: 15px;
+            font-size: 1.2rem;
+            font-family: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .choice-btn:hover {
+            background: rgba(229, 185, 127, 0.2);
+            border-color: #e5b97f;
+            color: #fff;
+            padding-left: 25px;
+        }
+
+        /* --- Эффект крови --- */
+        #blood-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, #ff0000 0%, #8b0000 40%, #000 100%);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 200;
+            transition: opacity 1s;
+        }
+
+        #blood-overlay.active {
+            opacity: 1;
+        }
+
+        /* Вспышка выстрела */
+        #flash {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #fff;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 150;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Меню -->
+    <div id="menu">
+        <h1>Симулятор Карсона Уэлса</h1>
+        <button class="menu-btn" id="start-btn">Старт</button>
+        <button class="menu-btn" id="exit-btn">Выход</button>
+    </div>
+    <div id="exit-message">Выхода нет.</div>
+
+    <!-- Игра -->
+    <div id="game-container">
+        <div class="wall"></div>
+        <div class="picture-frame"></div>
+        <div class="tv-stand">
+            <div class="tv"></div>
+        </div>
+        
+        <div class="lamp-base"></div>
+        <div class="lamp-shade"></div>
+        <div class="light-cone"></div>
+
+        <!-- Векторный Чигур -->
+        <svg id="chigurh-svg" viewBox="0 0 600 800" preserveAspectRatio="xMidYMax meet">
+            <!-- Кресло -->
+            <rect x="150" y="500" width="300" height="300" fill="#1a1512" rx="20"/>
+            <rect x="100" y="600" width="400" height="200" fill="#110e0b" rx="10"/>
+            
+            <!-- Тело (Куртка) -->
+            <path d="M 220 350 Q 180 450 150 700 L 450 700 Q 420 450 380 350 Z" fill="#151719"/>
+            <!-- Воротник -->
+            <path d="M 250 350 L 300 400 L 350 350 L 380 400 L 300 450 L 220 400 Z" fill="#0d0e0f"/>
+            
+            <!-- Руки -->
+            <!-- Левая рука -->
+            <path d="M 200 500 Q 180 600 250 650 L 300 600 Z" fill="#151719"/>
+            <!-- Правая рука -->
+            <path d="M 400 500 Q 450 550 430 600 L 350 600 Z" fill="#151719"/>
+
+            <!-- Оружие (Дробовик с глушителем) -->
+            <rect x="280" y="560" width="250" height="30" fill="#1a1a1a" transform="rotate(-10 280 560)"/>
+            <rect x="500" y="520" width="60" height="40" fill="#999" rx="5" transform="rotate(-10 500 520)"/>
+            <circle cx="540" cy="540" r="15" fill="#ccc" transform="rotate(-10 540 540)"/>
+            <circle cx="540" cy="540" r="10" fill="#333" transform="rotate(-10 540 540)"/>
+            
+            <!-- Голова -->
+            <!-- Шея -->
+            <rect x="260" y="300" width="80" height="60" fill="#d4bca2"/>
+            <!-- Лицо -->
+            <path d="M 230 200 Q 230 300 300 320 Q 370 300 370 200 Q 350 150 300 150 Q 250 150 230 200 Z" fill="#d4bca2"/>
+            <!-- Тени на лице (от лампы) -->
+            <path d="M 300 150 Q 370 200 370 300 Q 350 320 300 320 Z" fill="#a8866a" opacity="0.6"/>
+            
+            <!-- Глаза -->
+            <ellipse cx="270" cy="220" rx="12" ry="8" fill="#111"/>
+            <ellipse cx="330" cy="220" rx="12" ry="8" fill="#111"/>
+            <circle cx="273" cy="220" r="3" fill="#fff"/>
+            <circle cx="333" cy="220" r="3" fill="#fff"/>
+            <!-- Брови -->
+            <path d="M 250 200 Q 270 195 290 205" stroke="#111" stroke-width="6" fill="none"/>
+            <path d="M 310 205 Q 330 195 350 200" stroke="#111" stroke-width="6" fill="none"/>
+            
+            <!-- Нос -->
+            <path d="M 295 220 L 285 260 L 305 260" stroke="#8f6e53" stroke-width="4" fill="none"/>
+            
+            <!-- Рот (Анимируемый) -->
+            <path id="mouth" d="M 270 285 Q 300 290 330 285 Q 300 295 270 285 Z" fill="#3a1a1a"/>
+            
+            <!-- Прическа (Характерная для Чигура) -->
+            <path d="M 220 210 Q 210 130 300 120 Q 390 130 380 210 Q 390 250 400 280 Q 380 200 350 180 Q 300 160 250 180 Q 220 200 220 210 Z" fill="#1c1510"/>
+            <!-- Челка -->
+            <path d="M 220 210 Q 260 180 300 180 Q 340 180 380 210 Q 370 160 300 150 Q 230 160 220 210 Z" fill="#1c1510"/>
+            <path d="M 230 200 Q 280 170 350 190 Q 360 210 380 210 Q 340 180 280 190 Q 250 190 230 200 Z" fill="#0d0906"/>
+        </svg>
+
+        <div id="ui-layer">
+            <div id="question-text"></div>
+            <div id="choices"></div>
+        </div>
+
+        <div id="flash"></div>
+        <div id="blood-overlay"></div>
+    </div>
+
+    <script>
+        // --- База вопросов (30 штук) ---
+        // 1 балл = правильный (хладнокровный) ответ.
+        // 0 баллов = нейтральный.
+        // -1 балл = слабость/ложь (ведет к смерти).
+        const questionPool = [
+            {
+                q: "Что самое ценное ты потерял, подбрасывая монетку?",
+                a: [
+                    { text: "Ничего. Я не верю в удачу.", score: 1 },
+                    { text: "Свою жизнь.", score: 0 },
+                    { text: "Деньги. Я всегда делаю ставки.", score: -1 }
+                ]
+            },
+            {
+                q: "Если правило, которому ты следовал, привело тебя сюда, какая от него польза?",
+                a: [
+                    { text: "Правила не спасают. Они просто структурируют хаос.", score: 1 },
+                    { text: "Я не нарушал правил.", score: -1 },
+                    { text: "Оно привело меня к тебе. Значит, оно сработало.", score: 0 }
+                ]
+            },
+            {
+                q: "Ты видишь меня?",
+                a: [
+                    { text: "Да. И я знаю, кто ты.", score: 1 },
+                    { text: "Нет, здесь слишком темно.", score: -1 },
+                    { text: "Я вижу только твое оружие.", score: 0 }
+                ]
+            },
+            {
+                q: "Где Лювиллиан Мосс?",
+                a: [
+                    { text: "Я не знаю. И если бы знал, это ничего бы не изменило.", score: 1 },
+                    { text: "Он мертв, как и все мы.", score: 0 },
+                    { text: "Я скажу тебе, если ты меня отпустишь.", score: -1 }
+                ]
+            },
+            {
+                q: "Ты знаешь, что случится, если я подброшу монетку?",
+                a: [
+                    { text: "Да. Орел или решка. Это не имеет значения.", score: 1 },
+                    { text: "Я не хочу умирать.", score: -1 },
+                    { text: "Я надеюсь на орла.", score: 0 }
+                ]
+            },
+            {
+                q: "Ты когда-нибудь убивал человека?",
+                a: [
+                    { text: "Да. Но не так, как ты.", score: 0 },
+                    { text: "Нет. Я просто наблюдатель.", score: -1 },
+                    { text: "Это не имеет значения. Смерть неизбежна.", score: 1 }
+                ]
+            },
+            {
+                q: "Почему ты не умоляешь о пощаде?",
+                a: [
+                    { text: "Это ниже моего достоинства.", score: 1 },
+                    { text: "Я знаю, что это бесполезно.", score: 0 },
+                    { text: "Я боюсь.", score: -1 }
+                ]
+            },
+            {
+                q: "Что ты сделаешь с деньгами, если выживешь?",
+                a: [
+                    { text: "Ничего. Они приносят только смерть.", score: 1 },
+                    { text: "Уеду далеко отсюда.", score: -1 },
+                    { text: "Верну их.", score: 0 }
+                ]
+            },
+            {
+                q: "Ты веришь в судьбу?",
+                a: [
+                    { text: "Судьба — это просто цепь причин и следствий.", score: 1 },
+                    { text: "Я сам творю свою судьбу.", score: -1 },
+                    { text: "Я верю в монетку.", score: 0 }
+                ]
+            },
+            {
+                q: "Твоя жена знает, чем ты занимаешься?",
+                a: [
+                    { text: "У меня нет жены.", score: 0 },
+                    { text: "Да, она гордится мной.", score: -1 },
+                    { text: "Это не твое дело.", score: 1 }
+                ]
+            },
+            {
+                q: "Что ты чувствуешь, глядя на меня?",
+                a: [
+                    { text: "Ничего. Ты просто часть уравнения.", score: 1 },
+                    { text: "Страх.", score: -1 },
+                    { text: "Любопытство.", score: 0 }
+                ]
+            },
+            {
+                q: "Если я скажу, что отпущу тебя, ты мне поверишь?",
+                a: [
+                    { text: "Нет. Ты никогда не лжешь, но ты убиваешь.", score: 1 },
+                    { text: "Да, я поверю.", score: -1 },
+                    { text: "Мне все равно.", score: 0 }
+                ]
+            },
+            {
+                q: "Зачем ты поехал в Техас?",
+                a: [
+                    { text: "Чтобы найти тебя.", score: 0 },
+                    { text: "Чтобы спасти Мосса.", score: -1 },
+                    { text: "Чтобы забрать деньги.", score: 1 }
+                ]
+            },
+            {
+                q: "Ты считаешь себя хорошим человеком?",
+                a: [
+                    { text: "Нет. Но и ты нет.", score: 1 },
+                    { text: "Да, я пытался помочь.", score: -1 },
+                    { text: "Я просто делаю свою работу.", score: 0 }
+                ]
+            },
+            {
+                q: "Что важнее: закон или справедливость?",
+                a: [
+                    { text: "Ни то, ни другое. Важен только принцип.", score: 1 },
+                    { text: "Закон.", score: -1 },
+                    { text: "Справедливость.", score: 0 }
+                ]
+            },
+            {
+                q: "Почему люди боятся тишины?",
+                a: [
+                    { text: "Потому что в тишине они слышат себя.", score: 1 },
+                    { text: "Потому что тишина предвещает смерть.", score: 0 },
+                    { text: "Я не боюсь тишины.", score: -1 }
+                ]
+            },
+            {
+                q: "Ты хочешь жить, Карсон?",
+                a: [
+                    { text: "Желание ничего не меняет.", score: 1 },
+                    { text: "Да. Очень.", score: -1 },
+                    { text: "Я готов принять любой исход.", score: 0 }
+                ]
+            },
+            {
+                q: "Что ты скажешь своей семье перед смертью?",
+                a: [
+                    { text: "Ничего. Они меня не поймут.", score: 1 },
+                    { text: "Что я их люблю.", score: -1 },
+                    { text: "Что я сожалею.", score: 0 }
+                ]
+            },
+            {
+                q: "Ты когда-нибудь жалел о содеянном?",
+                a: [
+                    { text: "Жалость — это роскошь.", score: 1 },
+                    { text: "Каждую ночь.", score: -1 },
+                    { text: "Иногда.", score: 0 }
+                ]
+            },
+            {
+                q: "Почему ты не убегаешь?",
+                a: [
+                    { text: "Потому что от судьбы не убежишь.", score: 1 },
+                    { text: "Я не успею.", score: 0 },
+                    { text: "Я хочу договориться.", score: -1 }
+                ]
+            },
+            {
+                q: "Ты знаешь, кто я?",
+                a: [
+                    { text: "Ты Антон Чигур. И ты несешь смерть.", score: 1 },
+                    { text: "Ты психопат.", score: -1 },
+                    { text: "Ты просто человек.", score: 0 }
+                ]
+            },
+            {
+                q: "Как ты думаешь, монетка выбирает?",
+                a: [
+                    { text: "Монетка — это просто металл. Выбирает человек.", score: 0 },
+                    { text: "Да, она вершит судьбу.", score: -1 },
+                    { text: "Монетка нейтральна, как и смерть.", score: 1 }
+                ]
+            },
+            {
+                q: "Что ты сделаешь, если я опущу пистолет?",
+                a: [
+                    { text: "Ничего. Я не стану нападать со спины.", score: 1 },
+                    { text: "Я убегу.", score: -1 },
+                    { text: "Я вызову полицию.", score: 0 }
+                ]
+            },
+            {
+                q: "Ты готов умереть прямо сейчас?",
+                a: [
+                    { text: "Я готов к этому с момента рождения.", score: 1 },
+                    { text: "Нет.", score: -1 },
+                    { text: "Попробуй.", score: 0 }
+                ]
+            },
+            {
+                q: "Почему ты не лжешь мне?",
+                a: [
+                    { text: "Потому что ты все равно узнаешь правду.", score: 1 },
+                    { text: "Ложь бы меня не спасла.", score: 0 },
+                    { text: "Я не умею лгать.", score: -1 }
+                ]
+            },
+            {
+                q: "Что такое деньги для тебя?",
+                a: [
+                    { text: "Ничто. Это просто бумага.", score: 1 },
+                    { text: "Свобода.", score: 0 },
+                    { text: "Все. Смысл жизни.", score: -1 }
+                ]
+            },
+            {
+                q: "Ты веришь, что я могу проявить милосердие?",
+                a: [
+                    { text: "Нет. Милосердие не в твоей природе.", score: 1 },
+                    { text: "Да, каждый способен на это.", score: -1 },
+                    { text: "Я надеюсь на это.", score: 0 }
+                ]
+            },
+            {
+                q: "Ты знал Мосса лично?",
+                a: [
+                    { text: "Мы встречались. Он был глупцом.", score: 0 },
+                    { text: "Нет, я охотился за ним.", score: 1 },
+                    { text: "Он был моим другом.", score: -1 }
+                ]
+            },
+            {
+                q: "Какой твой самый большой страх?",
+                a: [
+                    { text: "Бессмысленность.", score: 1 },
+                    { text: "Смерть.", score: -1 },
+                    { text: "Боль.", score: 0 }
+                ]
+            },
+            {
+                q: "Что ты скажешь мне на прощание?",
+                a: [
+                    { text: "Ты уже решил мою судьбу. Заканчивай.", score: 1 },
+                    { text: "Пожалуйста, не надо.", score: -1 },
+                    { text: "Увидимся в аду.", score: 0 }
+                ]
+            }
+        ];
+
+        // --- Аудио-контекст для компьютерного звука ---
+        let audioCtx;
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playBlip() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(150 + Math.random() * 50, audioCtx.currentTime); // Компьютерный низкий тон
+            
+            gainNode.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.05);
+        }
+
+        function playGunshot() {
+            if (!audioCtx) return;
+            const bufferSize = audioCtx.sampleRate * 1.5; 
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.1));
+            }
+            
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 1000;
+            
+            const gainNode = audioCtx.createGain();
+            gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1);
+            
+            noise.connect(filter);
+            filter.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            noise.start();
+        }
+
+        // --- Логика Игры ---
+        let currentQuestions = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let isTyping = false;
+        let typeTimeout;
+
+        const menu = document.getElementById('menu');
+        const gameContainer = document.getElementById('game-container');
+        const questionText = document.getElementById('question-text');
+        const choicesDiv = document.getElementById('choices');
+        const bloodOverlay = document.getElementById('blood-overlay');
+        const flash = document.getElementById('flash');
+        const chigurhSvg = document.getElementById('chigurh-svg');
+        const exitMessage = document.getElementById('exit-message');
+
+        document.getElementById('start-btn').addEventListener('click', () => {
+            initAudio(); // Инициализация звука по клику
+            menu.style.opacity = '0';
+            setTimeout(() => {
+                menu.style.display = 'none';
+                gameContainer.style.display = 'block';
+                startGame();
+            }, 1000);
+        });
+
+        document.getElementById('exit-btn').addEventListener('click', () => {
+            document.getElementById('start-btn').style.display = 'none';
+            document.getElementById('exit-btn').style.display = 'none';
+            exitMessage.style.display = 'block';
+            
+            // Жуткий эффект
+            setTimeout(() => {
+                exitMessage.style.display = 'none';
+                document.getElementById('start-btn').style.display = 'block';
+                document.getElementById('exit-btn').style.display = 'block';
+            }, 3000);
+        });
+
+        function startGame() {
+            // Выбираем 10 случайных вопросов из 30
+            currentQuestions = [...questionPool].sort(() => 0.5 - Math.random()).slice(0, 10);
+            currentQuestionIndex = 0;
+            score = 0;
+            bloodOverlay.classList.remove('active');
+            flash.style.opacity = 0;
+            nextQuestion();
+        }
+
+        function nextQuestion() {
+            if (currentQuestionIndex >= 10) {
+                endGame();
+                return;
+            }
+
+            const qData = currentQuestions[currentQuestionIndex];
+            questionText.innerHTML = '';
+            choicesDiv.innerHTML = '';
+            
+            typeText(qData.q, () => {
+                qData.a.forEach(option => {
+                    const btn = document.createElement('button');
+                    btn.className = 'choice-btn';
+                    btn.textContent = option.text;
+                    btn.onclick = () => {
+                        score += option.score;
+                        currentQuestionIndex++;
+                        nextQuestion();
+                    };
+                    choicesDiv.appendChild(btn);
+                });
+            });
+        }
+
+        function typeText(text, callback) {
+            isTyping = true;
+            chigurhSvg.classList.add('talking');
+            let i = 0;
+            questionText.innerHTML = '';
+            
+            function type() {
+                if (i < text.length) {
+                    questionText.innerHTML += text.charAt(i);
+                    if (i % 2 === 0) playBlip(); // Звук не на каждую букву, чтобы не резало слух
+                    i++;
+                    typeTimeout = setTimeout(type, 40);
+                } else {
+                    isTyping = false;
+                    chigurhSvg.classList.remove('talking');
+                    if (callback) callback();
+                }
+            }
+            type();
+        }
+
+        function endGame() {
+            // Выживание ~20%. Для этого нужен очень высокий порог очков.
+            // Максимум можно набрать 10 очков (если все ответы по 1).
+            // Чтобы выжить, нужно набрать 8 или больше.
+            const isSurvived = score >= 8;
+
+            if (isSurvived) {
+                // Выживание (редкий исход)
+                typeText("Молодец. Ты понимаешь правила. Можешь идти.", () => {
+                    const btn = document.createElement('button');
+                    btn.className = 'choice-btn';
+                    btn.textContent = "Уйти";
+                    btn.onclick = () => {
+                        gameContainer.style.display = 'none';
+                        menu.style.display = 'flex';
+                        menu.style.opacity = '1';
+                    };
+                    choicesDiv.appendChild(btn);
+                });
+            } else {
+                // Смерть (вероятность 80%)
+                choicesDiv.innerHTML = '';
+                questionText.innerHTML = "Ты не понял.";
+                
+                // Звук выстрела и вспышка
+                setTimeout(() => {
+                    playGunshot();
+                    flash.style.opacity = 1;
+                    setTimeout(() => flash.style.opacity = 0, 100);
+                    
+                    // Кровь
+                    bloodOverlay.classList.add('active');
+                    
+                    // Ожидание 5 секунд и возврат в меню
+                    setTimeout(() => {
+                        gameContainer.style.display = 'none';
+                        bloodOverlay.classList.remove('active');
+                        menu.style.display = 'flex';
+                        menu.style.opacity = '1';
+                    }, 5000);
+                }, 1500);
+            }
+        }
+    </script>
+</body>
+</html>
